@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MathQuest Pro 📐 Tres en Línea</title>
+    <h4>Narciso Cabal Salcedo</h4>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6366f1">
+    
+    <style>
+        :root { --primary: #6366f1; --secondary: #a855f7; --dark: #0f172a; }
+        body { 
+            font-family: 'Inter', sans-serif; background: #0f172a; color: white;
+            min-height: 100vh; margin: 0; overflow-x: hidden;
+        }
+        .font-game { font-family: 'Orbitron', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        
+        .cell {
+            aspect-ratio: 1;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 3rem; font-family: 'Orbitron', sans-serif; font-weight: bold;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2));
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 16px; cursor: pointer; transition: all 0.3s;
+        }
+        .cell:hover { background: rgba(255,255,255,0.1); transform: scale(1.05); }
+        .cell.x { color: #22c55e; text-shadow: 0 0 15px #22c55e; background: rgba(34, 197, 94, 0.1); cursor: default;}
+        .cell.o { color: #ef4444; text-shadow: 0 0 15px #ef4444; background: rgba(239, 68, 68, 0.1); cursor: default;}
+        
+        .modal-bg { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(5px); }
+
+        .answer-button {
+            width: 100%; padding: 15px; margin-top: 8px;
+            border: 2px solid #e2e8f0; border-radius: 8px;
+            font-size: 1.5rem; font-weight: 800; color: #1e293b;
+            background: #f8fafc; transition: all 0.2s;
+        }
+        .answer-button:hover { background: #e2e8f0; transform: translateY(-2px); }
+
+        #save-toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            padding: 12px 24px; border-radius: 50px; font-weight: bold;
+            z-index: 1000; display: none;
+        }
+        .status-saving { display: block !important; background: #f59e0b; color: white; }
+        .status-success { display: block !important; background: #10b981; color: white; }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Pantalla de Configuración Inicial -->
+    <div id="setup-screen" class="max-w-sm mx-auto mt-10 space-y-6">
+        <div class="text-center">
+            <div class="text-6xl mb-2 hover:scale-110 transition-transform cursor-pointer" onclick="sounds.win()">🐝</div>
+            <h1 class="text-3xl font-black font-game text-indigo-400">MATHQUEST</h1>
+            <p class="text-slate-400">Desafío Tres en Línea</p>
+        </div>
+        <div class="glass p-5 rounded-2xl space-y-4">
+            <select id="group-select" class="w-full bg-slate-800 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">-- SELECCIONAR GRADO --</option>
+                <option value="8-3">8-3</option><option value="8-4">8-4</option>
+                <option value="9-1">9-1</option><option value="9-2">9-2</option>
+                <option value="9-3">9-3</option><option value="9-4">9-4</option>
+            </select>
+            <select id="studentNameSelect" class="w-full bg-slate-800 p-3 rounded-xl text-white opacity-50 focus:ring-2 focus:ring-indigo-500" disabled>
+                <option value="">-- ELIGE TU NOMBRE --</option>
+            </select>
+        </div>
+        <button id="start-btn" onclick="startCampaign()" class="w-full bg-indigo-600 hover:bg-indigo-500 transition-colors py-4 rounded-xl font-bold hidden text-xl font-game shadow-lg shadow-indigo-500/50">▶ INICIAR CAMPAÑA</button>
+    </div>
+
+    <!-- Contenedor Principal del Juego -->
+    <div id="game-container" class="hidden max-w-md mx-auto space-y-6 mt-4">
+        <div class="glass p-4 rounded-xl text-center">
+            <h2 id="level-title" class="text-2xl font-game text-yellow-400">Ronda 1: Nivel Básico</h2>
+            <p class="text-sm text-slate-300 mt-1">Gana consiguiendo 3 X en línea.</p>
+        </div>
+        
+        <div id="tictactoe-grid" class="grid grid-cols-3 gap-3">
+            <!-- Las casillas se generan por JS -->
+        </div>
+        
+        <div class="flex justify-between items-center px-4">
+            <div class="text-green-500 font-bold font-game">Tú: X</div>
+            <div class="text-red-500 font-bold font-game">Programa: O</div>
+        </div>
+    </div>
+
+    <!-- Modal de Pregunta -->
+    <div id="question-modal" class="hidden fixed inset-0 modal-bg z-40 flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-3xl text-center w-full max-w-sm border-2 border-indigo-500/30">
+            <h3 class="text-sm text-indigo-300 font-bold mb-2">RESUELVE PARA MARCAR</h3>
+            <div id="q-text" class="text-2xl font-black text-white mb-6 py-4 bg-slate-800/50 rounded-xl border border-slate-700"></div>
+            <div id="q-options" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Modal de la Abeja (Explicación) -->
+    <div id="bee-modal" class="hidden fixed inset-0 modal-bg z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-6 rounded-3xl text-center w-full max-w-sm border-4 border-yellow-500 shadow-2xl">
+            <div class="text-6xl mb-4 animate-bounce">🐝</div>
+            <h2 class="text-2xl font-black text-yellow-400 mb-2">¡Ups! Un pequeño error</h2>
+            <p id="bee-message" class="text-lg text-slate-200 mb-6 font-medium"></p>
+            <button onclick="closeBeeModal()" class="w-full bg-yellow-500 text-slate-900 py-3 rounded-xl font-bold font-game text-lg hover:bg-yellow-400 transition-colors">ENTENDIDO ✔</button>
+        </div>
+    </div>
+
+    <!-- Modal de Fin de Ronda -->
+    <div id="round-modal" class="hidden fixed inset-0 modal-bg z-50 flex items-center justify-center p-4">
+        <div class="glass p-8 rounded-3xl text-center w-full max-w-xs border-2 border-indigo-500/30">
+            <h2 id="round-title" class="text-3xl font-game mb-4"></h2>
+            <p id="round-desc" class="text-slate-300 mb-6"></p>
+            <div class="space-y-3">
+                <button id="btn-next-round" onclick="advanceRound()" class="w-full bg-green-500 hover:bg-green-400 py-3 rounded-xl font-bold text-white hidden transition-colors">SIGUIENTE NIVEL ➔</button>
+                <button id="btn-retry-round" onclick="initBoard()" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl font-bold text-white hidden transition-colors">↻ REINTENTAR RONDA</button>
+                <button id="btn-save-quit" onclick="finishAndSave()" class="w-full bg-red-500/80 hover:bg-red-500 py-3 rounded-xl font-bold text-white hidden transition-colors">GUARDAR NOTA Y SALIR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="save-toast"></div>
+
+    <script src="comunicacion_com5A.js"></script>
+    
+    <script>
+        // ==========================================
+        // SISTEMA DE SONIDOS SINTETIZADOS (100% OFFLINE)
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTone(freq, type, duration, vol=0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const sounds = {
+            click: () => playTone(500, 'sine', 0.05, 0.05),
+            correct: () => { 
+                playTone(600, 'sine', 0.1, 0.1); 
+                setTimeout(()=>playTone(800, 'sine', 0.2, 0.1), 100); 
+            },
+            wrong: () => { 
+                playTone(300, 'sawtooth', 0.2, 0.1); 
+                setTimeout(()=>playTone(200, 'sawtooth', 0.3, 0.1), 150); 
+            },
+            win: () => { 
+                [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => setTimeout(()=>playTone(f, 'sine', 0.2, 0.15), i*150));
+            },
+            lose: () => {
+                [400, 350, 300, 250].forEach((f, i) => setTimeout(()=>playTone(f, 'sawtooth', 0.3, 0.1), i*200));
+            }
+        };
+
+        // ==========================================
+        // CONFIGURACIÓN DE CAMPAÑA (4 NIVELES)
+        // ==========================================
+        const campaignLevels = [
+            { file: 'preguntas_basico.js', name: 'Nivel Básico', nota: 2.0 },
+            { file: 'preguntas_intermedio.js', name: 'Nivel Intermedio', nota: 3.0 },
+            { file: 'preguntas_avanzado.js', name: 'Nivel Avanzado', nota: 4.0 },
+            { file: 'preguntas_profesional.js', name: 'Nivel Profesional', nota: 5.0 }
+        ];
+
+        let nombre = '', urlApi = '', grupoSeleccionado = '';
+        let currentRound = 0; 
+        let currentNota = 0.0;
+        let board = Array(9).fill(null);
+        let activeCellIndex = null;
+        let currentQuestionObj = null;
+
+        // Elementos UI
+        const groupSelect = document.getElementById('group-select');
+        const nameSelect = document.getElementById('studentNameSelect');
+        const startBtn = document.getElementById('start-btn');
+        const grid = document.getElementById('tictactoe-grid');
+
+        // Autenticación y Selección
+        groupSelect.onchange = async (e) => {
+            sounds.click();
+            if(!e.target.value) return;
+            grupoSeleccionado = e.target.value;
+            nameSelect.innerHTML = '<option>⌛ Cargando...</option>';
+            const [nombres, url] = await GoogleSheet.obtenerNombres(e.target.value);
+            urlApi = url;
+            nameSelect.innerHTML = '<option value="">-- ELIGE TU NOMBRE --</option>';
+            nombres.forEach(n => nameSelect.innerHTML += `<option value="${n}">${n}</option>`);
+            nameSelect.disabled = false;
+            nameSelect.classList.remove('opacity-50');
+        };
+
+        nameSelect.onchange = (e) => {
+            sounds.click();
+            nombre = e.target.value;
+            if(nombre) startBtn.classList.remove('hidden');
+        };
+
+        // Flujo del Juego
+        function startCampaign() {
+            sounds.click();
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            currentRound = 0;
+            currentNota = 0.0;
+            loadLevelScript(currentRound);
+        }
+
+       // ==========================================
+// FLUJO DEL JUEGO CORREGIDO
+// ==========================================
+function loadLevelScript(roundIndex) {
+    const levelInfo = campaignLevels[roundIndex];
+    document.getElementById('level-title').textContent = `Ronda ${roundIndex + 1}: ${levelInfo.name}`;
+    
+    // 1. Limpiamos el banco de preguntas actual antes de cargar el nuevo
+    window.cardData = null; 
+
+    // 2. Eliminamos cualquier script de preguntas previo del DOM
+    const oldScript = document.getElementById('banco-script');
+    if(oldScript) oldScript.remove();
+    
+    // 3. Creamos el nuevo script con un parámetro "t" para evadir el caché del navegador
+    const script = document.createElement('script');
+    // Usamos un timestamp para asegurar que el navegador lo vea como un archivo nuevo cada vez
+    script.src = `${levelInfo.file}?t=${new Date().getTime()}`; 
+    script.id = 'banco-script';
+    
+    script.onload = () => {
+        console.log(`Cargado con éxito: ${levelInfo.file}`);
+        // Verificamos si los datos se cargaron correctamente
+        if (typeof cardData !== 'undefined') {
+            initBoard();
+        } else {
+            console.error("Error: cardData no se encontró en el archivo cargado.");
+        }
+    };
+
+    script.onerror = () => {
+        console.error(`Error crítico: No se pudo cargar el archivo ${levelInfo.file}`);
+    };
+
+    document.body.appendChild(script);
+}
+
+function initBoard() {
+    // Aseguramos que el modal de ronda se oculte
+    document.getElementById('round-modal').classList.add('hidden');
+    
+    // Validamos que tengamos preguntas disponibles del nivel actual
+    if (!window.cardData || window.cardData.length === 0) {
+        console.warn("Reintentando carga de preguntas...");
+        return; 
+    }
+
+    board = Array(9).fill(null);
+    grid.innerHTML = '';
+    for(let i=0; i<9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.onclick = () => handleCellClick(i);
+        grid.appendChild(cell);
+    }
+}
+
+        function handleCellClick(index) {
+            if(board[index] !== null) return;
+            sounds.click();
+            activeCellIndex = index;
+            
+            currentQuestionObj = cardData[Math.floor(Math.random() * cardData.length)];
+            mostrarPregunta();
+        }
+
+        function mostrarPregunta() {
+            document.getElementById('q-text').textContent = currentQuestionObj.question;
+            const optionsDiv = document.getElementById('q-options');
+            optionsDiv.innerHTML = '';
+
+            let opcionesObj = currentQuestionObj.options.map((text, i) => ({ 
+                text, isCorrect: i === currentQuestionObj.correctIndex 
+            }));
+            opcionesObj.sort(() => Math.random() - 0.5);
+
+            opcionesObj.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-button';
+                btn.textContent = opt.text;
+                btn.onclick = () => procesarRespuesta(opt.isCorrect);
+                optionsDiv.appendChild(btn);
+            });
+
+            document.getElementById('question-modal').classList.remove('hidden');
+        }
+
+        function procesarRespuesta(isCorrect) {
+            document.getElementById('question-modal').classList.add('hidden');
+            
+            if(isCorrect) {
+                sounds.correct();
+                board[activeCellIndex] = 'X';
+                actualizarUIBoard();
+                checkWinCondition();
+            } else {
+                sounds.wrong();
+                board[activeCellIndex] = 'O'; 
+                actualizarUIBoard();
+                
+                const correcta = currentQuestionObj.options[currentQuestionObj.correctIndex];
+                document.getElementById('bee-message').innerHTML = `La respuesta correcta a <br><span class="text-white font-bold text-xl">${currentQuestionObj.question}</span><br> era <span class="text-green-400 font-bold text-xl">${correcta}</span>. <br><br>¡El programa marca su turno!`;
+                document.getElementById('bee-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeBeeModal() {
+            sounds.click();
+            document.getElementById('bee-modal').classList.add('hidden');
+            checkWinCondition(); 
+        }
+
+        function actualizarUIBoard() {
+            const cells = grid.children;
+            for(let i=0; i<9; i++) {
+                if(board[i] === 'X') {
+                    cells[i].textContent = 'X';
+                    cells[i].className = 'cell x';
+                } else if(board[i] === 'O') {
+                    cells[i].textContent = 'O';
+                    cells[i].className = 'cell o';
+                }
+            }
+        }
+
+        function checkWinCondition() {
+            const patterns = [ [0,1,2],[3,4,5],[6,7,8], [0,3,6],[1,4,7],[2,5,8], [0,4,8],[2,4,6] ];
+            let winner = null;
+
+            for(let combo of patterns) {
+                const [a, b, c] = combo;
+                if(board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    winner = board[a];
+                    break;
+                }
+            }
+
+            if(winner === 'X') {
+                handleRoundOver(true); 
+            } else if(winner === 'O') {
+                handleRoundOver(false, 'Programa'); 
+            } else if(!board.includes(null)) {
+                handleRoundOver(false, 'Empate'); 
+            }
+        }
+
+        function handleRoundOver(studentWon, reason = '') {
+            const rTitle = document.getElementById('round-title');
+            const rDesc = document.getElementById('round-desc');
+            const btnNext = document.getElementById('btn-next-round');
+            const btnRetry = document.getElementById('btn-retry-round');
+            const btnSave = document.getElementById('btn-save-quit');
+            
+            btnNext.classList.add('hidden'); btnRetry.classList.add('hidden'); btnSave.classList.add('hidden');
+
+            if(studentWon) {
+                sounds.win();
+                currentNota = campaignLevels[currentRound].nota;
+                rTitle.textContent = "¡Ronda Superada! 🎉";
+                rTitle.className = "text-3xl font-game mb-4 text-green-400";
+                
+                // === AHORA EL NIVEL FINAL ES EL ÍNDICE 3 (PROFESIONAL) ===
+                if(currentRound === 3) {
+                    rDesc.textContent = "¡Increíble! Has dominado todos los niveles. Tu nota asegurada es 5.0.";
+                    btnSave.textContent = "GUARDAR NOTA (5.0) Y FINALIZAR";
+                    btnSave.classList.remove('hidden');
+                } else {
+                    rDesc.innerHTML = `Tienes una nota asegurada de <b>${currentNota.toFixed(1)}</b>. ¿Quieres arriesgarte al siguiente nivel o guardar y salir?`;
+                    btnNext.classList.remove('hidden');
+                    btnSave.classList.remove('hidden');
+                }
+            } else {
+                sounds.lose();
+                rTitle.textContent = reason === 'Empate' ? "¡Empate! ⚖️" : "¡El Programa Ganó! 🤖";
+                rTitle.className = reason === 'Empate' ? "text-3xl font-game mb-4 text-yellow-400" : "text-3xl font-game mb-4 text-red-400";
+                rDesc.innerHTML = `No lograste las 3 en línea en esta ronda.<br>Puedes reintentar el nivel.`;
+                btnRetry.classList.remove('hidden');
+                
+                if(currentRound > 0) {
+                    btnSave.innerHTML = `RETIRARSE CON NOTA (${currentNota.toFixed(1)})`;
+                    btnSave.classList.remove('hidden');
+                }
+            }
+
+            document.getElementById('round-modal').classList.remove('hidden');
+        }
+
+        function advanceRound() {
+            sounds.click();
+            currentRound++;
+            loadLevelScript(currentRound);
+        }
+
+        async function finishAndSave() {
+            sounds.click();
+            document.getElementById('round-modal').classList.add('hidden');
+            const toast = document.getElementById('save-toast');
+            toast.textContent = "⏳ Guardando nota en Google Sheets...";
+            toast.className = "status-saving";
+
+            const res = await GoogleSheet.guardarResultado(urlApi, { 
+                nombre: nombre, 
+                puntaje: currentNota.toFixed(1), 
+                juego: `TicTacToe-${campaignLevels[currentRound].name}`, 
+                grupo: grupoSeleccionado 
+            });
+
+            if(res.status === "success") {
+                toast.textContent = "✅ ¡Calificación Guardada con Éxito!";
+                toast.className = "status-success";
+                setTimeout(() => location.reload(), 3000);
+            } else {
+                toast.textContent = "❌ Error al guardar. Avisa al profesor.";
+                toast.className = "status-saving bg-red-500";
+                setTimeout(() => toast.style.display = 'none', 3000);
+            }
+        }
+    </script>
+</body>
+</html>
